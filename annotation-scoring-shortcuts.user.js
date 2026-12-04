@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Annotation Scoring Shortcuts
 // @namespace    translation-tool-injection
-// @version      1.5.7
+// @version      1.5.8
 // @description  Keyboard shortcuts to score and label the 7 translations on the annotation workbench
 // @match        https://nova.xiaohongshu.com/model-studio/workspace/*
 // @run-at       document-idle
@@ -14,6 +14,12 @@
 // ==/UserScript==
 
 /*
+ * v1.5.8: Opening Remark Options (O, or Q while it is closed) lands on the
+ * first translation "Likely need remarks" flags whose remark is still blank,
+ * so several flagged translations are worked through in order. When every
+ * flagged translation has a remark (or none is flagged), it opens on Trans1
+ * and the hint line says why.
+ *
  * v1.5.7: Submit Check only asks for a remark where one is needed (any 2
  * Points label, or Confusing / Other / open feedback), the same rule as
  * "Likely need remarks", so the other Confusing labels pass and auto-submit.
@@ -53,7 +59,7 @@
   // any module is instantiated, since each module now reads TL.SCRIPT_VERSION
   // from a separate file instead of a shared closure variable.
   window.TL = window.TL || {};
-  TL.SCRIPT_VERSION = 'v1.5.7';
+  TL.SCRIPT_VERSION = 'v1.5.8';
 
   const scoringShortcuts = TL.ScoringShortcuts(TL.Utils);
   const remarkComposer = TL.RemarkComposer(TL.Utils, scoringShortcuts);

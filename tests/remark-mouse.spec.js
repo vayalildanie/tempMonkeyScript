@@ -43,6 +43,7 @@ test.describe('mouse selection and direct editing', { tag: '@logic' }, () => {
   });
 
   test('the target stays and no text leaks when the Remarks of the empty Trans3 is clicked or edited', async ({ page }) => {
+    await setScores(page, { 1: '2 Points / Fluency' });
     await openComposer(page);
     await area(page, 3).dispatchEvent('click');
     await setRemark(page, 3, 'ineligible');
@@ -63,6 +64,7 @@ test.describe('mouse selection and direct editing', { tag: '@logic' }, () => {
   });
 
   test('the composer opens on its initial target when Remarks were clicked or edited while it was closed', async ({ page }) => {
+    await setScores(page, { 1: '2 Points / Fluency' });
     await field(page, 4).click();
     await setRemark(page, 4, 'closed');
     expect(await activeTargets(page)).toEqual([]);
@@ -84,6 +86,7 @@ test.describe('mouse selection and direct editing', { tag: '@logic' }, () => {
   });
 
   test('clicks on the composer or source text keep the target, and column memory learns a click-selected target', async ({ page }) => {
+    await setScores(page, { 1: '2 Points / Fluency' });
     await openComposer(page);
     await area(page, 5).dispatchEvent('click');
     await page.locator('#rmd-head .rmd-title').click();

@@ -11,7 +11,7 @@ coverage floor and checks of its page-structure assumptions. Its main risk is
 outside the code: NOVA can change its page at any time, and the safeguards for
 that are the page-structure tests and the manual live checklist.
 
-> **Current version: `v1.5.7`, on `main`.** It is covered by an automated
+> **Current version: `v1.5.8`, on `main`.** It is covered by an automated
 > Playwright suite (`npm test`) but not yet verified on the live NOVA page.
 > Installed Tampermonkey copies fetch from GitHub `main`, so they pick it up
 > the next time Tampermonkey refreshes the `@require`d files. Submit Check
@@ -118,7 +118,7 @@ simulator (its file name must start with `quality_` so the module starts).
 The specs are grouped by purpose (`scoring`, `submit-check`,
 `remark-target-selection`, `remark-writes`, `remark-mouse`, `remark-window`, `qc-navigation`,
 `qc-swap`, `qc-combine`, `qc-shortcuts`, `release-smoke`, `shared`, `harness`, `perf`,
-`capture-contract` — 15 files, 288 tests as of `v1.5.7`) and tagged `@logic`
+`capture-contract` — 15 files, 306 tests as of `v1.5.8`) and tagged `@logic`
 (behavior), `@contract` (selector and fixture contracts), `@layout` (viewport
 and legend) or `@perf` (mutation and render counts). `npx playwright test
 --grep @logic` runs just the behavior tests. `PLANNING/reports/v1.5.3/
@@ -147,13 +147,13 @@ Tampermonkey's own schedule rather than instant).
 
 ## Testing guide, key modules and coverage
 
-Snapshot as of `v1.5.7` (288 tests, measured 2026-12-03).
+Snapshot as of `v1.5.8` (306 tests; coverage measured 2026-12-04).
 
 ### Day to day
 
 | Command | What it does |
 |---|---|
-| `npm test` | Runs all 288 tests. All pass, in about 1.2–2 minutes. |
+| `npm test` | Runs all 306 tests. All pass, in about 1.2–2 minutes. |
 | `npm run coverage` | Runs the same tests, then prints the coverage table. It fails if line coverage drops more than 0.5 points below the 98.1% baseline. |
 
 ### Running part of the suite
@@ -167,7 +167,7 @@ Snapshot as of `v1.5.7` (288 tests, measured 2026-12-03).
 | `npx playwright test --ui` | Opens Playwright's interactive runner: you pick tests, re-run them and step through each one. |
 
 **What the tests can't check:** the real NOVA page. Before a release, walk
-through `PLANNING/reports/v1.5.7/live-checklist.md` by hand on the live site.
+through `PLANNING/reports/v1.5.8/live-checklist.md` by hand on the live site.
 When NOVA changes its page, paste a fresh capture and run `npm run capture` to
 see which page-structure assumptions broke.
 
@@ -190,7 +190,7 @@ annotation-scoring-shortcuts.user.js   (entry: sets TL.SCRIPT_VERSION, starts ev
 | `Utils` | 623 lines | Shared toolbox used by everything | `pickCascaderItem` picks a label from NOVA's menus on both pages. `needsRemark` is the one rule for when a label needs a remark. `runSubmitGate` decides whether Enter may submit. Also `setNativeValue`, `observeSettled`, `rowSig`, `makeDraggable`, `showToast` |
 | `TransCursor` | 126 lines | Moves between translations by number (Trans1–7). Steps up and down, switches columns, remembers your place in each column, skips the empty Trans3 | `set`, `step`, `toggleColumn`, `nextIn` |
 | `ScoringShortcuts` | 900 lines | Annotation page keys: 3, 2 or C then a digit, X, Esc, P | Runs score writes one at a time through a queue (`enqueueScore`, `pump`, `applyOne`). Label picking goes through `pickLabelByNumber` and `commitLabelAndAdvance`. Shares only `checkCompleteness()` with other modules |
-| `RemarkComposer` | 1,168 lines | The Remark Options window: target box, chips, Q quoting, Settings. Also owns Label Check and Submit Check | Choosing the target: `initialTarget`, `moveTarget`. Quoting: `tryQuoteSelection`, `isSingleSourceSelection`. Checks: `submitBlocker`, `performCheck`, `cycleCheckMode` |
+| `RemarkComposer` | 1,201 lines | The Remark Options window: target box, chips, Q quoting, Settings. Also owns Label Check and Submit Check | Choosing the target: `initialTarget` (first flagged blank remark, `v1.5.8`), `moveTarget`. Quoting: `tryQuoteSelection`, `isSingleSourceSelection`. Checks: `submitBlocker`, `performCheck`, `cycleCheckMode` |
 | `QCCompare` | 1,123 lines | Reads both annotators' tabs and shows how they differ. Z swaps, V combines, both reversible | `scrapeBoth` reads both tabs. `pairs` keeps both annotators' original score and remark so nothing is lost. `flip` and `flipTarget` do the Z swap, `combineRemarks` does V, `renderBadges` draws the differences |
 
 ### Coverage report
@@ -198,17 +198,17 @@ annotation-scoring-shortcuts.user.js   (entry: sets TL.SCRIPT_VERSION, starts ev
 | File | Lines | Functions |
 |---|---|---|
 | `qc-compare.js` | 98.4% | 91.3% |
-| `remark-composer.js` | 98.8% | 95.2% |
+| `remark-composer.js` | 98.8% | 95.3% |
 | `scoring-shortcuts.js` | 95.2% | 92.4% |
 | `trans-cursor.js` | 100% | 100% |
 | `utils.js` | 100% | 93.2% |
-| **Total** | **98.1% (2,189 / 2,232)** | **93.4%** |
+| **Total** | **98.1% (2,213 / 2,256)** | **93.5%** |
 
 How the tests are spread:
 
 | Area | Tests |
 |---|---|
-| Annotation page | 172 |
+| Annotation page | 190 |
 | QC Compare | 87 |
 | Shared checks (version, layout, speed, page-structure assumptions) | 29 |
 
@@ -223,7 +223,7 @@ What isn't covered (the 43 uncovered lines):
    (`failNextLeaf`), so some of them would be cheap to add if that decision
    changes.
 2. **Settings editor clicks:** add group, change colour, add or delete a chip
-   (`remark-composer.js` 644–724). Low risk.
+   (`remark-composer.js` 678–757). Low risk.
 3. **The P key** that hides the scoring panel, and restoring the panel's saved
    position (`scoring-shortcuts.js` 620–625 and 818–822).
 
@@ -275,7 +275,7 @@ since the submit check is a page-level guard, not a composer-UI feature)
 
 | Key | Effect |
 |---|---|
-| `O` | Open/close the Remark Options window. On open, the Remarks box of the first translation *with text* that isn't scored 3 Points is selected and outlined (empty/unscored counts); Trans1 if every score begins with 3 Points |
+| `O` | Open/close the Remark Options window. On open (and on `Q` while it is closed), the target is the first translation "Likely need remarks" flags whose Remarks box is blank (whitespace counts as blank), so each open moves on to the next one still to write. If every flagged translation has a remark, or none is flagged, the target is Trans1 and the hint line says why (`v1.5.8`) |
 | `↑` / `↓` / `←` / `→` (or `W` / `S` / `A` / `D`) | While the window is open **and focus is outside any text box**: choose which translation's Remarks box is written to. `↑`/`↓` step, `←`/`→` swap columns (Trans1–3 / Trans4–7). The first `↑` jumps to Trans1 unless an arrow, Remarks click, or direct Remarks edit has already consumed that shortcut |
 | `Z` | Cycle the submit check: Label Check → Submit Check → Check Off |
 | `Enter` | Run the check now, safely — blocks on an incomplete label, or on a fully labelled translation that needs a remark (any 2 Points label, or `Confusing / Other / open feedback`; 3 Points and the other Confusing sub-labels do not) whose own Remarks box is empty or only whitespace, per the current check mode (Label Check and Submit Check; Check Off never blocks). The blocked toast names each translation and whether its label or its remark is missing. In Submit Check mode, a clean pass also submits (synthesizes Space) |
@@ -490,14 +490,16 @@ around it:
   original; the header comment was simply stale. (Module 3 only gained real
   arrow-key navigation later, in `v1.3.2`.)
 
-## Known unverified (as of `v1.5.7`)
+## Known unverified (as of `v1.5.8`)
 
 Things the automated suite cannot prove, because the fixture is a *model* of
 the page and the captured HTML contains no event listeners. Check these on a
-real annotation row (`PLANNING/reports/v1.5.7/live-checklist.md` has the
-step-by-step). Items marked `v1.5.7` are new in this release; the rest were
+real annotation row (`PLANNING/reports/v1.5.8/live-checklist.md` has the
+step-by-step for this release, `PLANNING/reports/v1.5.7/live-checklist.md` for
+the last). Items marked `v1.5.8` are new in this release; the rest were
 listed under earlier versions and are still unchecked on live NOVA:
 
+- **`v1.5.8` opening target.** That `O` lands on the next flagged translation with a blank remark, and shows the Trans1 fallback hint, has only been checked on the fixture (`PLANNING/reports/v1.5.8/live-checklist.md`).
 - **`v1.5.7` Confusing remark gate and `V`.** That every Confusing sub-label
   except `Other / open feedback` really needs no remark on the platform, and
   that the `; ` join reads well and saves correctly in a QC remark, were only
@@ -560,6 +562,25 @@ listed under earlier versions and are still unchecked on live NOVA:
   outline looks against the live layout.
 
 ## Version history
+
+### `v1.5.8` — O opens on the next flagged translation with a blank remark
+
+- **Opening Remark Options moves on by itself.** `O` (and `Q` with the
+  window closed) now targets the first translation the "Likely need remarks"
+  line flags whose Remarks box is blank, using the same `Utils.needsRemark`
+  rule, so after quoting into one flagged translation the next open lands on
+  the next. Unscored translations, bare `Confusing` and the self-explanatory
+  Confusing labels are no longer opening targets.
+- **Fallback is explicit.** With no flagged blank translation the target is
+  Trans1, and the hint line stays on "Current: Trans1 — every flagged
+  translation already has a remark" (or "— no translation is flagged as
+  needing a remark") until the next hint replaces it, the target moves to
+  another translation, or a rescore makes it untrue.
+- While the window is open nothing re-picks the target; typing, chips and `Q`
+  go to the selected translation. A row change still re-picks, with the new rule.
+- 18 new tests; tests that relied on the old opening rule were migrated by
+  setup only, except five that test the opening rule itself (listed in the
+  commit message).
 
 ### `v1.5.7` — Confusing remark gate, QC `V` combine
 

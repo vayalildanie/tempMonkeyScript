@@ -98,6 +98,7 @@
     let lastMouseX = window.innerWidth / 2, lastMouseY = 150; // where the popover appears when opened via O
     let lastRowSig = '';
     let hintTimer = null;
+    let fallbackHintFor = null; // the target the sticky "Current: TransN — …" fallback hint describes, or null
     let loadedTarget = null;       // Trans number whose Remarks text is currently loaded into #rmd-edit
     let jumpPending = false;       // the one-shot "first ArrowUp goes to Trans1" is still unspent
     let lastPreviewText = null;    // last text painted into the backdrop (skip identical repaints)
@@ -231,20 +232,50 @@
       status: (msg) => setHint(msg),
     });
 
-    // First populated translation whose displayed score does not begin with
-    // "3 Points" (unscored counts); Trans1 when there is none.
+    // v1.5.8: opening the window lands on the next translation that still needs writing. "Flagged" uses the same
+    // Utils.needsRemark rule as the "Likely need remarks" line. They can differ only in a case live NOVA is not
+    // known to produce: the line lists every scored translation, while a target also needs translation text and
+    // a Remarks box, so a score left on an empty translation is listed but never targeted.
+    const isFlagged = (n) => Utils.transHasText(n) && Utils.needsRemark(scoreText(n));
+    function isBlankRemark(n) {
+      const ta = remarkTextarea(n);
+      return !!ta && ta.value.trim() === '';
+    }
+    function firstBlankFlagged() {
+      const found = targetNumbers().find((n) => isFlagged(n) && isBlankRemark(n));
+      return found === undefined ? null : found;
+    }
+    // { n, fallback }: the first flagged translation with a blank remark, else Trans1 (or the first target) with
+    // why it fell back ('all-filled' when something is flagged, 'none-flagged' when nothing is).
     function initialTarget() {
+      const found = firstBlankFlagged();
+      if (found !== null) return { n: found, fallback: null };
       const nums = targetNumbers();
-      const found = nums.find((n) => Utils.transHasText(n) && !/^3 Points/.test(scoreText(n)));
-      if (found !== undefined) return found;
-      return nums.indexOf(1) !== -1 ? 1 : (nums.length ? nums[0] : null);
+      const n = nums.indexOf(1) !== -1 ? 1 : (nums.length ? nums[0] : null);
+      return { n, fallback: nums.some(isFlagged) ? 'all-filled' : 'none-flagged' };
     }
     function resolveInitialTarget() {
       jumpPending = true;
       loadedTarget = null; // force a reload of #rmd-edit from the new target
-      const n = initialTarget();
+      const { n, fallback } = initialTarget();
       if (n === null) { applyTargetHighlight(); loadProxy(); return; }
       cursor.set(n);
+      if (fallback) setHint(fallbackHintText(n, fallback), { sticky: true });
+    }
+    function fallbackHintText(n, fallback) {
+      return fallback === 'all-filled'
+        ? `Current: Trans${n} — every flagged translation already has a remark`
+        : `Current: Trans${n} — no translation is flagged as needing a remark`;
+    }
+    // The fallback hint must never outlive what it says. While the window is open the target is not re-picked,
+    // but the hint is re-checked: gone once a flagged blank translation exists, re-worded if its reason changed.
+    function refreshFallbackHint() {
+      if (!active || fallbackHintFor === null) return;
+      const { fallback } = initialTarget();
+      if (!fallback) { setHint(''); return; }
+      const next = fallbackHintText(fallbackHintFor, fallback);
+      const hintEl = popover && popover.querySelector('#rmd-hint');
+      if (!hintEl || hintEl.textContent !== next) setHint(next, { sticky: true });
     }
 
     function applyTargetHighlight() {
@@ -266,6 +297,7 @@
 
     function selectTarget(n, opts) {
       if (!active) return;
+      if (fallbackHintFor !== null && n !== fallbackHintFor) setHint(''); // the hint was about the old target
       const mod = applyTargetHighlight();
       if (n !== loadedTarget) loadProxy();
       if (mod && opts && opts.scroll && mod.scrollIntoView) mod.scrollIntoView({ block: 'center' });
@@ -300,6 +332,7 @@
       if (!el) return;
       const next = likelyText();
       if (el.textContent !== next) el.textContent = next;
+      refreshFallbackHint();
     }
 
     // ---------- Building the remark text ----------
@@ -443,12 +476,14 @@
       }).join('');
     }
 
-    // #rmd-hint is a transient message line (empty by default).
-    function setHint(msg) {
+    // #rmd-hint is a transient message line (empty by default). A sticky message (the opening-target fallback)
+    // stays until the next message replaces it or the window closes.
+    function setHint(msg, { sticky = false } = {}) {
       const hintEl = popover && popover.querySelector('#rmd-hint');
       if (hintEl) hintEl.textContent = msg;
       clearTimeout(hintTimer);
-      if (msg) hintTimer = setTimeout(() => setHint(''), 5000);
+      fallbackHintFor = msg && sticky ? cursor.get() : null;
+      if (msg && !sticky) hintTimer = setTimeout(() => setHint(''), 5000);
     }
 
     // Resolve live events by translation number, not a cached module node.
