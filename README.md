@@ -118,7 +118,7 @@ simulator (its file name must start with `quality_` so the module starts).
 The specs are grouped by purpose (`scoring`, `submit-check`,
 `remark-target-selection`, `remark-writes`, `remark-mouse`, `remark-window`, `qc-navigation`,
 `qc-swap`, `qc-combine`, `qc-shortcuts`, `release-smoke`, `shared`, `harness`, `perf`,
-`capture-contract` — 15 files, 302 tests as of `v1.5.8`) and tagged `@logic`
+`capture-contract` — 15 files, 306 tests as of `v1.5.8`) and tagged `@logic`
 (behavior), `@contract` (selector and fixture contracts), `@layout` (viewport
 and legend) or `@perf` (mutation and render counts). `npx playwright test
 --grep @logic` runs just the behavior tests. `PLANNING/reports/v1.5.3/
@@ -147,13 +147,13 @@ Tampermonkey's own schedule rather than instant).
 
 ## Testing guide, key modules and coverage
 
-Snapshot as of `v1.5.8` (302 tests; coverage measured 2026-12-04).
+Snapshot as of `v1.5.8` (306 tests; coverage measured 2026-12-04).
 
 ### Day to day
 
 | Command | What it does |
 |---|---|
-| `npm test` | Runs all 302 tests. All pass, in about 1.2–2 minutes. |
+| `npm test` | Runs all 306 tests. All pass, in about 1.2–2 minutes. |
 | `npm run coverage` | Runs the same tests, then prints the coverage table. It fails if line coverage drops more than 0.5 points below the 98.1% baseline. |
 
 ### Running part of the suite
@@ -190,7 +190,7 @@ annotation-scoring-shortcuts.user.js   (entry: sets TL.SCRIPT_VERSION, starts ev
 | `Utils` | 623 lines | Shared toolbox used by everything | `pickCascaderItem` picks a label from NOVA's menus on both pages. `needsRemark` is the one rule for when a label needs a remark. `runSubmitGate` decides whether Enter may submit. Also `setNativeValue`, `observeSettled`, `rowSig`, `makeDraggable`, `showToast` |
 | `TransCursor` | 126 lines | Moves between translations by number (Trans1–7). Steps up and down, switches columns, remembers your place in each column, skips the empty Trans3 | `set`, `step`, `toggleColumn`, `nextIn` |
 | `ScoringShortcuts` | 900 lines | Annotation page keys: 3, 2 or C then a digit, X, Esc, P | Runs score writes one at a time through a queue (`enqueueScore`, `pump`, `applyOne`). Label picking goes through `pickLabelByNumber` and `commitLabelAndAdvance`. Shares only `checkCompleteness()` with other modules |
-| `RemarkComposer` | 1,186 lines | The Remark Options window: target box, chips, Q quoting, Settings. Also owns Label Check and Submit Check | Choosing the target: `initialTarget` (first flagged blank remark, `v1.5.8`), `moveTarget`. Quoting: `tryQuoteSelection`, `isSingleSourceSelection`. Checks: `submitBlocker`, `performCheck`, `cycleCheckMode` |
+| `RemarkComposer` | 1,201 lines | The Remark Options window: target box, chips, Q quoting, Settings. Also owns Label Check and Submit Check | Choosing the target: `initialTarget` (first flagged blank remark, `v1.5.8`), `moveTarget`. Quoting: `tryQuoteSelection`, `isSingleSourceSelection`. Checks: `submitBlocker`, `performCheck`, `cycleCheckMode` |
 | `QCCompare` | 1,123 lines | Reads both annotators' tabs and shows how they differ. Z swaps, V combines, both reversible | `scrapeBoth` reads both tabs. `pairs` keeps both annotators' original score and remark so nothing is lost. `flip` and `flipTarget` do the Z swap, `combineRemarks` does V, `renderBadges` draws the differences |
 
 ### Coverage report
@@ -202,13 +202,13 @@ annotation-scoring-shortcuts.user.js   (entry: sets TL.SCRIPT_VERSION, starts ev
 | `scoring-shortcuts.js` | 95.2% | 92.4% |
 | `trans-cursor.js` | 100% | 100% |
 | `utils.js` | 100% | 93.2% |
-| **Total** | **98.1% (2,201 / 2,244)** | **93.5%** |
+| **Total** | **98.1% (2,213 / 2,256)** | **93.5%** |
 
 How the tests are spread:
 
 | Area | Tests |
 |---|---|
-| Annotation page | 186 |
+| Annotation page | 190 |
 | QC Compare | 87 |
 | Shared checks (version, layout, speed, page-structure assumptions) | 29 |
 
@@ -223,7 +223,7 @@ What isn't covered (the 43 uncovered lines):
    (`failNextLeaf`), so some of them would be cheap to add if that decision
    changes.
 2. **Settings editor clicks:** add group, change colour, add or delete a chip
-   (`remark-composer.js` 663–742). Low risk.
+   (`remark-composer.js` 678–757). Low risk.
 3. **The P key** that hides the scoring panel, and restoring the panel's saved
    position (`scoring-shortcuts.js` 620–625 and 818–822).
 
@@ -573,10 +573,11 @@ listed under earlier versions and are still unchecked on live NOVA:
 - **Fallback is explicit.** With no flagged blank translation the target is
   Trans1, and the hint line stays on "Current: Trans1 — every flagged
   translation already has a remark" (or "— no translation is flagged as
-  needing a remark") until the next hint replaces it.
+  needing a remark") until the next hint replaces it, the target moves to
+  another translation, or a rescore makes it untrue.
 - While the window is open nothing re-picks the target; typing, chips and `Q`
   go to the selected translation. A row change still re-picks, with the new rule.
-- 14 new tests; tests that relied on the old opening rule were migrated by
+- 18 new tests; tests that relied on the old opening rule were migrated by
   setup only, except five that test the opening rule itself (listed in the
   commit message).
 

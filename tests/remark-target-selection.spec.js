@@ -183,6 +183,45 @@ test.describe('initial target follows Likely need remarks', { tag: '@logic' }, (
     await expect(hint(page)).toHaveText('');
   });
 
+  // Final review: the sticky fallback hint must not outlive what it says.
+  test('a row change from a fallback row to a flagged row clears the fallback hint', async ({ page }) => {
+    await setScores(page, ALL3);
+    await openComposer(page);
+    await expect(hint(page)).toHaveText(NONE_FLAGGED);
+    await setScores(page, { 6: F });
+    await nextRow(page);
+    await expectTarget(page, 6);
+    await expect(hint(page)).toHaveText('');
+  });
+
+  test('typing into another translation\'s own Remarks box clears the fallback hint', async ({ page }) => {
+    await setScores(page, ALL3);
+    await openComposer(page);
+    await expect(hint(page)).toHaveText(NONE_FLAGGED);
+    await setRemark(page, 5, 'typed');
+    await expectTarget(page, 5);
+    await expect(hint(page)).toHaveText('');
+  });
+
+  test('rescoring while open clears the fallback hint once a flagged blank translation exists, without moving the target', async ({ page }) => {
+    await setScores(page, ALL3);
+    await openComposer(page);
+    await expect(hint(page)).toHaveText(NONE_FLAGGED);
+    await setScores(page, { 4: F });
+    await expect(hint(page)).toHaveText('');
+    await expectTarget(page, 1);
+  });
+
+  test('rescoring while open updates the fallback hint when its reason changes', async ({ page }) => {
+    await setScores(page, ALL3);
+    await setRemark(page, 4, 'a');
+    await openComposer(page);
+    await expect(hint(page)).toHaveText(NONE_FLAGGED);
+    await setScores(page, { 4: F }); // flagged now, but already has a remark
+    await expect(hint(page)).toHaveText(ALL_FILLED);
+    await expectTarget(page, 1);
+  });
+
   test('a row change while open re-picks with the new rule', async ({ page }) => {
     await setScores(page, { ...ALL3, 4: F });
     await openComposer(page);

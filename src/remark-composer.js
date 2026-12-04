@@ -98,6 +98,7 @@
     let lastMouseX = window.innerWidth / 2, lastMouseY = 150; // where the popover appears when opened via O
     let lastRowSig = '';
     let hintTimer = null;
+    let fallbackHintFor = null; // the target the sticky "Current: TransN — …" fallback hint describes, or null
     let loadedTarget = null;       // Trans number whose Remarks text is currently loaded into #rmd-edit
     let jumpPending = false;       // the one-shot "first ArrowUp goes to Trans1" is still unspent
     let lastPreviewText = null;    // last text painted into the backdrop (skip identical repaints)
@@ -257,11 +258,22 @@
       const { n, fallback } = initialTarget();
       if (n === null) { applyTargetHighlight(); loadProxy(); return; }
       cursor.set(n);
-      if (fallback) {
-        setHint(fallback === 'all-filled'
-          ? `Current: Trans${n} — every flagged translation already has a remark`
-          : `Current: Trans${n} — no translation is flagged as needing a remark`, { sticky: true });
-      }
+      if (fallback) setHint(fallbackHintText(n, fallback), { sticky: true });
+    }
+    function fallbackHintText(n, fallback) {
+      return fallback === 'all-filled'
+        ? `Current: Trans${n} — every flagged translation already has a remark`
+        : `Current: Trans${n} — no translation is flagged as needing a remark`;
+    }
+    // The fallback hint must never outlive what it says. While the window is open the target is not re-picked,
+    // but the hint is re-checked: gone once a flagged blank translation exists, re-worded if its reason changed.
+    function refreshFallbackHint() {
+      if (!active || fallbackHintFor === null) return;
+      const { fallback } = initialTarget();
+      if (!fallback) { setHint(''); return; }
+      const next = fallbackHintText(fallbackHintFor, fallback);
+      const hintEl = popover && popover.querySelector('#rmd-hint');
+      if (!hintEl || hintEl.textContent !== next) setHint(next, { sticky: true });
     }
 
     function applyTargetHighlight() {
@@ -283,6 +295,7 @@
 
     function selectTarget(n, opts) {
       if (!active) return;
+      if (fallbackHintFor !== null && n !== fallbackHintFor) setHint(''); // the hint was about the old target
       const mod = applyTargetHighlight();
       if (n !== loadedTarget) loadProxy();
       if (mod && opts && opts.scroll && mod.scrollIntoView) mod.scrollIntoView({ block: 'center' });
@@ -317,6 +330,7 @@
       if (!el) return;
       const next = likelyText();
       if (el.textContent !== next) el.textContent = next;
+      refreshFallbackHint();
     }
 
     // ---------- Building the remark text ----------
@@ -466,6 +480,7 @@
       const hintEl = popover && popover.querySelector('#rmd-hint');
       if (hintEl) hintEl.textContent = msg;
       clearTimeout(hintTimer);
+      fallbackHintFor = msg && sticky ? cursor.get() : null;
       if (msg && !sticky) hintTimer = setTimeout(() => setHint(''), 5000);
     }
 
