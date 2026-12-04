@@ -494,8 +494,9 @@ around it:
 
 Things the automated suite cannot prove, because the fixture is a *model* of
 the page and the captured HTML contains no event listeners. Check these on a
-real annotation row (`PLANNING/reports/v1.5.7/live-checklist.md` has the
-step-by-step). Items marked `v1.5.7` are new in this release; the rest were
+real annotation row (`PLANNING/reports/v1.5.8/live-checklist.md` has the
+step-by-step for this release, `PLANNING/reports/v1.5.7/live-checklist.md` for
+the last). Items marked `v1.5.8` are new in this release; the rest were
 listed under earlier versions and are still unchecked on live NOVA:
 
 - **`v1.5.8` opening target.** That `O` lands on the next flagged translation with a blank remark, and shows the Trans1 fallback hint, has only been checked on the fixture (`PLANNING/reports/v1.5.8/live-checklist.md`).

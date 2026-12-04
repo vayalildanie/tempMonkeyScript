@@ -97,9 +97,13 @@ test.describe('initial target follows Likely need remarks', { tag: '@logic' }, (
 
   test('bare 2 Points and Confusing / Other / open feedback are flagged', async ({ page }) => {
     await setScores(page, { ...ALL3, 2: '2 Points', 5: OTHER });
+    await openComposer(page);
+    await expectTarget(page, 2); // bare 2 Points is flagged
+    await page.keyboard.press('o'); // close
+    await expect(page.locator('#rmd-popover')).toBeHidden();
     await setRemark(page, 2, 'x');
     await openComposer(page);
-    await expectTarget(page, 5);
+    await expectTarget(page, 5); // and so is Confusing / Other / open feedback
   });
 
   test('falls back to Trans1 and says so when every flagged translation has a remark', async ({ page }) => {

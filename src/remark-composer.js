@@ -232,8 +232,10 @@
       status: (msg) => setHint(msg),
     });
 
-    // v1.5.8: opening the window lands on the next translation that still needs writing. "Flagged" is exactly
-    // what the "Likely need remarks" line lists (Utils.needsRemark), so the target and that line never disagree.
+    // v1.5.8: opening the window lands on the next translation that still needs writing. "Flagged" uses the same
+    // Utils.needsRemark rule as the "Likely need remarks" line. They can differ only in a case live NOVA is not
+    // known to produce: the line lists every scored translation, while a target also needs translation text and
+    // a Remarks box, so a score left on an empty translation is listed but never targeted.
     const isFlagged = (n) => Utils.transHasText(n) && Utils.needsRemark(scoreText(n));
     function isBlankRemark(n) {
       const ta = remarkTextarea(n);
