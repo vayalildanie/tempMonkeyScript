@@ -20,7 +20,7 @@ test.beforeEach(async ({ page }) => {
 
 test.describe('writes', { tag: '@logic' }, () => {
   test('typing and chips write only into the target when the target switches', async ({ page }) => {
-    await setScores(page, { ...ALL_EMPTY, 1: '3 Points' });
+    await setScores(page, { ...ALL_EMPTY, 1: '3 Points', 2: '2 Points / Fluency' });
     await openComposer(page);
     await expectTarget(page, 2);
     await edit(page).click();
@@ -43,7 +43,7 @@ test.describe('writes', { tag: '@logic' }, () => {
   });
 
   test('typing still writes into the target when the platform replaces its textarea', async ({ page }) => {
-    await setScores(page, { ...ALL_EMPTY, 1: '3 Points' });
+    await setScores(page, { ...ALL_EMPTY, 1: '3 Points', 2: '2 Points / Fluency' });
     await openComposer(page);
     await expectTarget(page, 2);
     await page.evaluate(() => {
@@ -60,7 +60,7 @@ test.describe('writes', { tag: '@logic' }, () => {
 
   test('a page-side edit is mirrored into #rmd-edit and selects its translation when the composer is open', async ({ page }) => {
     const multiline = 'other\n"quoted" <text>'; // a paste-like value: newline, quotes and angle brackets
-    await setScores(page, { ...ALL_EMPTY, 1: '3 Points' });
+    await setScores(page, { ...ALL_EMPTY, 1: '3 Points', 2: '2 Points / Fluency' });
     await openComposer(page);
     await expectTarget(page, 2);
     await setRemark(page, 2, 'typed on page');
@@ -72,10 +72,10 @@ test.describe('writes', { tag: '@logic' }, () => {
   });
 
   test('Clear empties only the target when other translations have remarks', async ({ page }) => {
-    await setScores(page, { ...ALL_EMPTY, 1: '3 Points' });
-    await setRemark(page, 2, 'two');
+    await setScores(page, { ...ALL_EMPTY, 1: '3 Points', 2: '2 Points / Fluency' });
     await setRemark(page, 4, 'four');
     await openComposer(page);
+    await setRemark(page, 2, 'two');
     await expectTarget(page, 2);
     await expect(edit(page)).toHaveValue('two');
     await page.locator('#rmd-clear-btn').click();
@@ -95,7 +95,7 @@ test.describe('writes', { tag: '@logic' }, () => {
 
 test.describe('quoting', { tag: '@logic' }, () => {
   test('Q appends the quote to the target and keeps it when the composer is open', async ({ page }) => {
-    await setScores(page, { ...ALL_EMPTY, 1: '3 Points', 2: '3 Points' });
+    await setScores(page, { ...ALL_EMPTY, 1: '3 Points', 2: '3 Points', 4: '2 Points / Fluency' });
     await openComposer(page);
     await page.keyboard.press('ArrowDown');
     await expectTarget(page, 5);
@@ -405,13 +405,15 @@ test.describe('likely-remark summary', { tag: '@logic' }, () => {
     await expect(page.locator('#rmd-likely')).toHaveText('Likely need remarks: Trans6 (Confusing)');
   });
 
-  test('the target ignores the summary and the hint line is empty when the composer opens', async ({ page }) => {
-    await setScores(page, { ...ALL_EMPTY, 1: '3 Points', 4: 'Confusing' });
+  // v1.5.8: the opening target follows the summary (it used to ignore it).
+  test('the target is the first translation the summary flags, and the hint line is empty when the composer opens', async ({ page }) => {
+    // Trans2 is a self-explanatory Confusing leaf (not flagged), so the target skips it to the flagged Trans4.
+    await setScores(page, { ...ALL_EMPTY, 1: '3 Points', 2: 'Confusing / Task input issue', 4: '2 Points / Fluency' });
     await openComposer(page);
-    await expectTarget(page, 2);
+    await expectTarget(page, 4);
     await expect(page.locator('#rmd-hint')).toHaveText('');
     await edit(page).click();
     await page.keyboard.type('ok');
-    await expectRemarks(page, { 2: 'ok', 4: '' });
+    await expectRemarks(page, { 2: '', 4: 'ok' });
   });
 });

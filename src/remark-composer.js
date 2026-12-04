@@ -231,20 +231,37 @@
       status: (msg) => setHint(msg),
     });
 
-    // First populated translation whose displayed score does not begin with
-    // "3 Points" (unscored counts); Trans1 when there is none.
+    // v1.5.8: opening the window lands on the next translation that still needs writing. "Flagged" is exactly
+    // what the "Likely need remarks" line lists (Utils.needsRemark), so the target and that line never disagree.
+    const isFlagged = (n) => Utils.transHasText(n) && Utils.needsRemark(scoreText(n));
+    function isBlankRemark(n) {
+      const ta = remarkTextarea(n);
+      return !!ta && ta.value.trim() === '';
+    }
+    function firstBlankFlagged() {
+      const found = targetNumbers().find((n) => isFlagged(n) && isBlankRemark(n));
+      return found === undefined ? null : found;
+    }
+    // { n, fallback }: the first flagged translation with a blank remark, else Trans1 (or the first target) with
+    // why it fell back ('all-filled' when something is flagged, 'none-flagged' when nothing is).
     function initialTarget() {
+      const found = firstBlankFlagged();
+      if (found !== null) return { n: found, fallback: null };
       const nums = targetNumbers();
-      const found = nums.find((n) => Utils.transHasText(n) && !/^3 Points/.test(scoreText(n)));
-      if (found !== undefined) return found;
-      return nums.indexOf(1) !== -1 ? 1 : (nums.length ? nums[0] : null);
+      const n = nums.indexOf(1) !== -1 ? 1 : (nums.length ? nums[0] : null);
+      return { n, fallback: nums.some(isFlagged) ? 'all-filled' : 'none-flagged' };
     }
     function resolveInitialTarget() {
       jumpPending = true;
       loadedTarget = null; // force a reload of #rmd-edit from the new target
-      const n = initialTarget();
+      const { n, fallback } = initialTarget();
       if (n === null) { applyTargetHighlight(); loadProxy(); return; }
       cursor.set(n);
+      if (fallback) {
+        setHint(fallback === 'all-filled'
+          ? `Current: Trans${n} — every flagged translation already has a remark`
+          : `Current: Trans${n} — no translation is flagged as needing a remark`, { sticky: true });
+      }
     }
 
     function applyTargetHighlight() {
@@ -443,12 +460,13 @@
       }).join('');
     }
 
-    // #rmd-hint is a transient message line (empty by default).
-    function setHint(msg) {
+    // #rmd-hint is a transient message line (empty by default). A sticky message (the opening-target fallback)
+    // stays until the next message replaces it or the window closes.
+    function setHint(msg, { sticky = false } = {}) {
       const hintEl = popover && popover.querySelector('#rmd-hint');
       if (hintEl) hintEl.textContent = msg;
       clearTimeout(hintTimer);
-      if (msg) hintTimer = setTimeout(() => setHint(''), 5000);
+      if (msg && !sticky) hintTimer = setTimeout(() => setHint(''), 5000);
     }
 
     // Resolve live events by translation number, not a cached module node.

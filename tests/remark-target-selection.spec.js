@@ -6,7 +6,7 @@ const { test, expect } = require('./helpers/test');
 const { boot } = require('./helpers/fixture');
 const { POPULATED, ALL_EMPTY, setScores } = require('./helpers/scores');
 const {
-  setRemark, expectRemarks, activeTargets, expectTarget,
+  setRemark, setRemarks, expectRemarks, activeTargets, expectTarget,
   remarkField, keepComposerClear, selectTrans, edit, blur, openComposer,
 } = require('./helpers/remarks');
 
@@ -20,12 +20,13 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe('initial target', { tag: '@logic' }, () => {
+  // v1.5.8: only translations "Likely need remarks" flags are opening targets; with none, Trans1.
   const cases = [
-    ['Trans1 is 3 Points and Trans2 is unscored', { 1: '3 Points' }, 2],
+    ['Trans1 is 3 Points and Trans2 is unscored (unscored is not flagged)', { 1: '3 Points' }, 1],
     ['Trans1 is 3 Points and Trans2 is a bare 2 Points', { 1: '3 Points', 2: '2 Points' }, 2],
     ['Trans1 is 3 Points and Trans2 is a fully labeled 2 Points', { 1: '3 Points', 2: '2 Points / Grammar' }, 2],
-    ['Trans1 and Trans2 are 3 Points and Trans4 is Confusing', { 1: '3 Points', 2: '3 Points', 4: 'Confusing' }, 4],
-    ['Trans1 and Trans2 are 3 Points and Trans3 is empty', { 1: '3 Points', 2: '3 Points', 3: '' }, 4],
+    ['Trans1 and Trans2 are 3 Points and Trans4 is a bare Confusing (not flagged)', { 1: '3 Points', 2: '3 Points', 4: 'Confusing' }, 1],
+    ['Trans1 and Trans2 are 3 Points, Trans3 is empty and Trans4 is 2 Points / Fluency', { 1: '3 Points', 2: '3 Points', 3: '', 4: '2 Points / Fluency' }, 4],
   ];
   for (const [name, scores, expected] of cases) {
     test(`the composer opens on Trans${expected} when ${name}`, async ({ page }) => {
@@ -44,7 +45,7 @@ test.describe('initial target', { tag: '@logic' }, () => {
   });
 
   test('Q opens the composer on the initial target and quotes there when the composer is closed', async ({ page }) => {
-    await setScores(page, { ...ALL_EMPTY, 1: '3 Points', 2: '3 Points' });
+    await setScores(page, { ...ALL_EMPTY, 1: '3 Points', 2: '3 Points', 4: '2 Points / Fluency' });
     const text = await selectTrans(page, 5);
     await page.keyboard.press('q');
     await expect(page.locator('#rmd-popover')).toBeVisible();
@@ -53,8 +54,148 @@ test.describe('initial target', { tag: '@logic' }, () => {
   });
 });
 
+// v1.5.8: opening the window (O, or Q while it is closed) targets the first translation the "Likely need remarks"
+// line flags whose Remarks box is blank; with none, Trans1 and a hint that says why.
+test.describe('initial target follows Likely need remarks', { tag: '@logic' }, () => {
+  const F = '2 Points / Fluency';
+  const OTHER = 'Confusing / Other / open feedback';
+  const ALL3 = { ...ALL_EMPTY };
+  POPULATED.forEach((n) => { ALL3[n] = '3 Points'; });
+  const hint = (page) => page.locator('#rmd-hint');
+  const ALL_FILLED = 'Current: Trans1 — every flagged translation already has a remark';
+  const NONE_FLAGGED = 'Current: Trans1 — no translation is flagged as needing a remark';
+  const nextRow = (page) => page.evaluate(() => {
+    document.querySelector('[data-module-key="NoteTrans"] #content').textContent = 'A brand new row note.';
+  });
+
+  test('opens on the first flagged translation when its remark is blank', async ({ page }) => {
+    await setScores(page, { ...ALL3, 4: F, 6: F });
+    await openComposer(page);
+    await expectTarget(page, 4);
+    await expect(hint(page)).toHaveText('');
+  });
+
+  test('skips a flagged translation that already has a remark', async ({ page }) => {
+    await setScores(page, { ...ALL3, 4: F, 6: F });
+    await setRemark(page, 4, 'done');
+    await openComposer(page);
+    await expectTarget(page, 6);
+  });
+
+  test('treats a whitespace-only remark as blank', async ({ page }) => {
+    await setScores(page, { ...ALL3, 4: F });
+    await setRemark(page, 4, '   ');
+    await openComposer(page);
+    await expectTarget(page, 4);
+  });
+
+  test('never opens on an unflagged translation, even with a blank remark', async ({ page }) => {
+    await setScores(page, { ...ALL3, 2: '', 4: 'Confusing / Task input issue', 5: 'Confusing', 6: F });
+    await openComposer(page);
+    await expectTarget(page, 6);
+  });
+
+  test('bare 2 Points and Confusing / Other / open feedback are flagged', async ({ page }) => {
+    await setScores(page, { ...ALL3, 2: '2 Points', 5: OTHER });
+    await setRemark(page, 2, 'x');
+    await openComposer(page);
+    await expectTarget(page, 5);
+  });
+
+  test('falls back to Trans1 and says so when every flagged translation has a remark', async ({ page }) => {
+    await setScores(page, { ...ALL3, 4: F, 6: F });
+    await setRemarks(page, { 4: 'a', 6: 'b' });
+    await openComposer(page);
+    await expectTarget(page, 1);
+    await expect(hint(page)).toHaveText(ALL_FILLED);
+  });
+
+  test('falls back to Trans1 and says so when nothing is flagged', async ({ page }) => {
+    await setScores(page, ALL3);
+    await openComposer(page);
+    await expectTarget(page, 1);
+    await expect(hint(page)).toHaveText(NONE_FLAGGED);
+  });
+
+  test('the fallback hint does not fade after 5 seconds', async ({ page }) => {
+    await setScores(page, ALL3);
+    await openComposer(page);
+    await expect(hint(page)).toHaveText(NONE_FLAGGED);
+    await page.waitForTimeout(5500);
+    await expect(hint(page)).toHaveText(NONE_FLAGGED);
+  });
+
+  test('the fallback hint is replaced by the next arrow move', async ({ page }) => {
+    await setScores(page, ALL3);
+    await openComposer(page);
+    await expect(hint(page)).toHaveText(NONE_FLAGGED);
+    await page.keyboard.press('ArrowDown');
+    await expectTarget(page, 2);
+    await expect(hint(page)).toHaveText('Current: Trans2');
+  });
+
+  test('Q with the window closed quotes into the next flagged blank translation, and O then moves on', async ({ page }) => {
+    await setScores(page, { ...ALL3, 4: F, 5: F });
+    const text = await selectTrans(page, 7);
+    await page.keyboard.press('q');
+    await expect(page.locator('#rmd-popover')).toBeVisible();
+    await expectTarget(page, 4);
+    await expectRemarks(page, { 4: `"${text}"`, 5: '' });
+    await blur(page);
+    await page.keyboard.press('o'); // close
+    await expect(page.locator('#rmd-popover')).toBeHidden();
+    await openComposer(page);
+    await expectTarget(page, 5);
+  });
+
+  test('a remark typed directly into NOVA\'s box moves the next open on', async ({ page }) => {
+    await setScores(page, { ...ALL3, 4: F, 5: F });
+    await setRemark(page, 4, 'typed');
+    await openComposer(page);
+    await expectTarget(page, 5);
+  });
+
+  test('with the window open, Q writes into the selected translation even when it has a remark', async ({ page }) => {
+    await setScores(page, { ...ALL3, 4: F, 5: F });
+    await setRemark(page, 4, 'a');
+    await openComposer(page);
+    await expectTarget(page, 5);
+    await page.keyboard.press('ArrowUp'); // one-shot jump
+    await expectTarget(page, 1);
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown'); // Trans3 is empty and skipped
+    await expectTarget(page, 4);
+    const text = await selectTrans(page, 7);
+    await page.keyboard.press('q');
+    await expectRemarks(page, { 4: `a  "${text}"`, 5: '' });
+    await expectTarget(page, 4);
+  });
+
+  test('reopening onto a flagged blank target clears the fallback hint', async ({ page }) => {
+    await setScores(page, ALL3);
+    await openComposer(page);
+    await expect(hint(page)).toHaveText(NONE_FLAGGED);
+    await page.keyboard.press('o'); // close
+    await expect(page.locator('#rmd-popover')).toBeHidden();
+    await setScores(page, { 4: F });
+    await openComposer(page);
+    await expectTarget(page, 4);
+    await expect(hint(page)).toHaveText('');
+  });
+
+  test('a row change while open re-picks with the new rule', async ({ page }) => {
+    await setScores(page, { ...ALL3, 4: F });
+    await openComposer(page);
+    await expectTarget(page, 4);
+    await setRemark(page, 4, 'x');
+    await setScores(page, { 6: F });
+    await nextRow(page);
+    await expectTarget(page, 6);
+  });
+});
+
 test.describe('arrow movement', { tag: '@logic' }, () => {
-  const lateScoring = { ...ALL_EMPTY, 1: '3 Points', 2: '3 Points' }; // initial target is Trans4
+  const lateScoring = { ...ALL_EMPTY, 1: '3 Points', 2: '3 Points', 4: '2 Points / Fluency' }; // initial target is Trans4 (first flagged, blank)
 
   test('the first ArrowUp jumps to Trans1 and later arrows step, clamp and skip the empty Trans3 when the target starts below Trans1', async ({ page }) => {
     await setScores(page, lateScoring);
@@ -136,9 +277,13 @@ test.describe('arrow movement', { tag: '@logic' }, () => {
       label: 'a native input left the target\'s Remarks unchanged',
       act: async (page) => {
         await setScores(page, lateScoring);
-        await setRemark(page, 4, 'same'); // composer closed: no target yet
         await openComposer(page);
         await expectTarget(page, 4);
+        // v1.5.8 skips a flagged translation that already has a remark, so 'same' is written through the composer
+        // after opening; a composer write does not spend the jump (see the test after this list).
+        await edit(page).click();
+        await page.keyboard.type('same');
+        await blur(page);
         await expect(edit(page)).toHaveValue('same');
         await setRemark(page, 4, 'same'); // equal to #rmd-edit, still an edit by the user
       },
@@ -317,7 +462,7 @@ test.describe('highlight', { tag: '@logic' }, () => {
 });
 
 test.describe('row change and re-render while open', { tag: '@logic' }, () => {
-  const lateScoring = { ...ALL_EMPTY, 1: '3 Points', 2: '3 Points' }; // initial target is Trans4
+  const lateScoring = { ...ALL_EMPTY, 1: '3 Points', 2: '3 Points', 4: '2 Points / Fluency' }; // initial target is Trans4 (first flagged, blank)
   // Note is the row-signature source, so a new row changes its text too.
   const nextRow = (page) => page.evaluate(() => {
     document.querySelector('[data-module-key="NoteTrans"] #content').textContent = 'A brand new row note.';
@@ -335,11 +480,11 @@ test.describe('row change and re-render while open', { tag: '@logic' }, () => {
     await page.keyboard.type('typed on old row'); // focus stays in #rmd-edit
     await expectRemarks(page, { 1: 'one', 2: 'two', 4: 'typed on old row', 5: 'five' });
 
-    // New row: Trans4 is now scored 3 Points too, so the initial target moves to Trans5.
+    // New row: Trans4 is now 3 Points and Trans6 is flagged with a blank remark, so the target moves to Trans6.
     await nextRow(page);
-    await setScores(page, { 4: '3 Points' });
-    await expectTarget(page, 5);
-    await expect(edit(page)).toHaveValue('five');
+    await setScores(page, { 4: '3 Points', 6: '2 Points / Fluency' });
+    await expectTarget(page, 6);
+    await expect(edit(page)).toHaveValue('');
     await expectRemarks(page, { 1: 'one', 2: 'two', 3: '', 4: 'typed on old row', 5: 'five', 6: '', 7: '' });
     // One-shot jump is re-armed for the new row.
     await blur(page);
@@ -347,29 +492,30 @@ test.describe('row change and re-render while open', { tag: '@logic' }, () => {
     await expectTarget(page, 1);
   });
 
-  test('#rmd-edit reloads the text of the new row when a row change keeps the same target', async ({ page }) => {
+  test('#rmd-edit reloads the (blank) text of the new row when a row change keeps the same target', async ({ page }) => {
     await setScores(page, lateScoring);
-    await setRemark(page, 4, 'old row remark');
     await openComposer(page);
+    await setRemark(page, 4, 'old row remark');
     await expectTarget(page, 4);
     await expect(edit(page)).toHaveValue('old row remark');
-    // The platform swaps the row and its Remarks value together, with no input event.
+    // The platform swaps the row and its Remarks value together, with no input event. The new row's Trans4 is
+    // flagged and blank, so it is the re-picked target and #rmd-edit must not keep the old row's text.
     await page.evaluate(() => {
       const ta = document.querySelector('[data-module-name="Trans4 Remarks"] textarea');
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(ta, 'new row remark');
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(ta, '');
       document.querySelector('[data-module-key="NoteTrans"] #content').textContent = 'A brand new row note.';
       document.querySelector('[data-module-name="Trans1"] .preview-content').textContent = 'A brand new row, different source text.';
     });
-    await expect(edit(page)).toHaveValue('new row remark');
+    await expect(edit(page)).toHaveValue('');
     await expectTarget(page, 4);
-    await expectRemarks(page, { 1: '', 2: '', 4: 'new row remark', 5: '' });
+    await expectRemarks(page, { 1: '', 2: '', 4: '', 5: '' });
   });
 
   test('the target falls to the nearest lower populated translation, without writing, when its text empties', async ({ page }) => {
     await setScores(page, lateScoring);
+    await openComposer(page);
     await setRemark(page, 2, 'two');
     await setRemark(page, 4, 'four');
-    await openComposer(page);
     await expectTarget(page, 4);
     await expect(edit(page)).toHaveValue('four');
     await page.evaluate(() => {
