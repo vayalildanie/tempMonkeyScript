@@ -1,5 +1,16 @@
 # tempMonkeyScript
 
+**The project, as Claude sees it.** This is a carefully built productivity
+layer for one specific annotation tool. Its whole job is to let a reviewer
+score, label, remark on and reconcile translations without leaving the
+keyboard. The engineering is noticeably more disciplined than a userscript
+usually gets: a single rule for "needs a remark", a single label picker shared
+by both pages, and the original remarks kept so Z and V can always be undone.
+It also runs a real test suite against reduced copies of the page, with a
+coverage floor and checks of its page-structure assumptions. Its main risk is
+outside the code: NOVA can change its page at any time, and the safeguards for
+that are the page-structure tests and the manual live checklist.
+
 > **Current version: `v1.5.7`, on `main`.** It is covered by an automated
 > Playwright suite (`npm test`) but not yet verified on the live NOVA page.
 > Installed Tampermonkey copies fetch from GitHub `main`, so they pick it up
@@ -133,6 +144,91 @@ re-checks the `@require`d URL (see its own update-check settings; this repo
 pins `@require` to the `main` branch rather than a specific commit, so there
 is no per-release URL to bump, at the cost of that fetch being on
 Tampermonkey's own schedule rather than instant).
+
+## Testing guide, key modules and coverage
+
+Snapshot as of `v1.5.7` (288 tests, measured 2026-12-03).
+
+### Day to day
+
+| Command | What it does |
+|---|---|
+| `npm test` | Runs all 288 tests. All pass, in about 1.2–2 minutes. |
+| `npm run coverage` | Runs the same tests, then prints the coverage table. It fails if line coverage drops more than 0.5 points below the 98.1% baseline. |
+
+### Running part of the suite
+
+| Command | What it does |
+|---|---|
+| `npx playwright test qc-combine` | Runs one file (any part of a filename works). |
+| `npx playwright test -g "V combines"` | Runs only tests whose name contains that text. |
+| `npx playwright test --grep @layout` | Runs one tag: `@logic` (behaviour), `@layout` (sizes and positions), `@contract` (assumptions about the page's structure) or `@perf` (how much the page redraws). |
+| `npx playwright test qc-combine --headed` | Opens a visible browser so you can watch the keys being pressed. |
+| `npx playwright test --ui` | Opens Playwright's interactive runner: you pick tests, re-run them and step through each one. |
+
+**What the tests can't check:** the real NOVA page. Before a release, walk
+through `PLANNING/reports/v1.5.7/live-checklist.md` by hand on the live site.
+When NOVA changes its page, paste a fresh capture and run `npm run capture` to
+see which page-structure assumptions broke.
+
+### Key modules
+
+The script has no classes. Each module is a function that builds and returns
+an object, and they're wired together in this order:
+
+```
+annotation-scoring-shortcuts.user.js   (entry: sets TL.SCRIPT_VERSION, starts everything)
+ ├─ Utils              (src/utils.js)              shared helpers, no state
+ ├─ TransCursor        (src/trans-cursor.js)       ↑↓←→ / WASD movement between translations
+ ├─ ScoringShortcuts   (src/scoring-shortcuts.js)  annotation-page scoring keys
+ ├─ RemarkComposer     (src/remark-composer.js)    Remark Options window + Submit Check
+ └─ QCCompare          (src/qc-compare.js)         the /quality_ comparison page
+```
+
+| Module | Size | What it does | Most important pieces |
+|---|---|---|---|
+| `Utils` | 623 lines | Shared toolbox used by everything | `pickCascaderItem` picks a label from NOVA's menus on both pages. `needsRemark` is the one rule for when a label needs a remark. `runSubmitGate` decides whether Enter may submit. Also `setNativeValue`, `observeSettled`, `rowSig`, `makeDraggable`, `showToast` |
+| `TransCursor` | 126 lines | Moves between translations by number (Trans1–7). Steps up and down, switches columns, remembers your place in each column, skips the empty Trans3 | `set`, `step`, `toggleColumn`, `nextIn` |
+| `ScoringShortcuts` | 900 lines | Annotation page keys: 3, 2 or C then a digit, X, Esc, P | Runs score writes one at a time through a queue (`enqueueScore`, `pump`, `applyOne`). Label picking goes through `pickLabelByNumber` and `commitLabelAndAdvance`. Shares only `checkCompleteness()` with other modules |
+| `RemarkComposer` | 1,168 lines | The Remark Options window: target box, chips, Q quoting, Settings. Also owns Label Check and Submit Check | Choosing the target: `initialTarget`, `moveTarget`. Quoting: `tryQuoteSelection`, `isSingleSourceSelection`. Checks: `submitBlocker`, `performCheck`, `cycleCheckMode` |
+| `QCCompare` | 1,123 lines | Reads both annotators' tabs and shows how they differ. Z swaps, V combines, both reversible | `scrapeBoth` reads both tabs. `pairs` keeps both annotators' original score and remark so nothing is lost. `flip` and `flipTarget` do the Z swap, `combineRemarks` does V, `renderBadges` draws the differences |
+
+### Coverage report
+
+| File | Lines | Functions |
+|---|---|---|
+| `qc-compare.js` | 98.4% | 91.3% |
+| `remark-composer.js` | 98.8% | 95.2% |
+| `scoring-shortcuts.js` | 95.2% | 92.4% |
+| `trans-cursor.js` | 100% | 100% |
+| `utils.js` | 100% | 93.2% |
+| **Total** | **98.1% (2,189 / 2,232)** | **93.4%** |
+
+How the tests are spread:
+
+| Area | Tests |
+|---|---|
+| Annotation page | 172 |
+| QC Compare | 87 |
+| Shared checks (version, layout, speed, page-structure assumptions) | 29 |
+
+What isn't covered (the 43 uncovered lines):
+
+1. **What happens when NOVA rejects a write.** On QC Compare, a failed
+   relabel, erase or swap shows a "could not…" message, and none of these are
+   tested (`qc-compare.js` 330, 434, 459). On the annotation page, the same
+   goes for a score that won't clear or set (`scoring-shortcuts.js` 378–413).
+   These were left uncovered on purpose in `v1.5.5` (see "Running the tests"
+   above). The fixture already has a switch for faking one failed leaf click
+   (`failNextLeaf`), so some of them would be cheap to add if that decision
+   changes.
+2. **Settings editor clicks:** add group, change colour, add or delete a chip
+   (`remark-composer.js` 644–724). Low risk.
+3. **The P key** that hides the scoring panel, and restoring the panel's saved
+   position (`scoring-shortcuts.js` 620–625 and 818–822).
+
+The doc *NOVA Userscript Test Suite Outline* (a private Claude artifact) has
+the full list of test files and groups.
 
 ## Not yet built
 
