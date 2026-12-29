@@ -62,6 +62,13 @@ const contract = [
     min: 1,
     why: 'Q accepts a Note selection only inside the Note heading and this body, never the Collapse control or picture list',
   },
+  {
+    id: 'context-text',
+    kind: 'selector',
+    selector: '[data-module-name="Context-EN"] .preview-content',
+    min: 1,
+    why: 'Remark Composer quotes from the Context-EN text, which has the same shape as a translation',
+  },
   ...TRANS.flatMap((n) => [
     { id: `trans${n}-text-module`, kind: 'module', pattern: `^Trans ?${n}$`, min: 1, why: `Trans${n} source text module` },
     { id: `trans${n}-score-module`, kind: 'module', pattern: `^Trans ?${n} Score$`, min: 1, why: `Trans${n} Score module` },

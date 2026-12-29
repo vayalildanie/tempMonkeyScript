@@ -21,6 +21,9 @@ the structural details below as unverified against a fresh dump.
 - Translation text in `.preview-content` under `TransN`.
 - Score controls: `.cascade-container`, `.nova-cascader`, `.ant-select`,
   `.ant-select-selector`, and the combobox `input[aria-expanded]`.
+- v1.6.0: Context-EN is quotable, so its text no longer says otherwise. The
+  fixture still joins score levels with ` / `; `nova-ae.rednote.com` shows
+  `>>`, which `submit-check.spec.js` covers as text.
 - Per-translation Remarks textareas inside `.text-labels` / `.whole-mode`.
 - The capture's Remarks spelling. Trans2 is `Trans 2 Remarks` (with a space).
   The others are `TransN Remarks`. Scores are `TransN Score`. Translation

@@ -534,22 +534,23 @@
     // itself. With no selection, Q puts the caret in the composer box.
     //
     // A selection is only quoted when ALL of its text lies inside exactly one
-    // source: a translation's text, or the Note's heading and body. Anything
-    // wider (Ctrl-A, two translations, Note plus a translation, Context-EN, a
-    // title plus its text, the Note's Collapse control or picture list) is
-    // refused and writes nothing.
+    // source: a translation's text, the Context-EN text, or the Note's heading
+    // and body. Anything wider (Ctrl-A, two translations, Note plus Context-EN,
+    // either plus a translation, a title plus its text, the Note's Collapse
+    // control or picture list) is refused and writes nothing.
     // Known gaps: text containing `"` is not escaped (by decision), and
     // multi-line selections keep their internal newlines.
     //
     // The quotable sources, each a group of elements that count as one source: a translation is its
-    // `.preview-content`; the Note is its heading plus its body text (`.content-box`). The Note module also holds
+    // `.preview-content`, and so is Context-EN; the Note is its heading plus its body text (`.content-box`). The Note module also holds
     // a Collapse/Expand control, a picture list, and other page chrome, none of which is quotable.
     function quoteSources() {
       const items = []; // { el, id }
       document.querySelectorAll('[data-module-name]').forEach((mod) => {
         const n = Utils.transNumFromModuleName(mod);
-        if (n === null) return;
-        mod.querySelectorAll('.preview-content').forEach((el) => items.push({ el, id: `t${n}` }));
+        const id = n !== null ? `t${n}` : mod.getAttribute('data-module-name') === 'Context-EN' ? 'context' : null;
+        if (id === null) return;
+        mod.querySelectorAll('.preview-content').forEach((el) => items.push({ el, id }));
       });
       document.querySelectorAll('[data-module-key="NoteTrans"]').forEach((mod) => {
         mod.querySelectorAll('h1, .refactor-content .content-box').forEach((el) => items.push({ el, id: 'note' }));
@@ -598,12 +599,12 @@
         // Nothing selected: put the cursor in the composer box so typing
         // continues there.
         focusEditEnd();
-        setHint('Nothing selected — jumped into the Remark Options box. Select text in a translation or the Note first to quote it.');
+        setHint('Nothing selected — jumped into the Remark Options box. Select text in a translation, the Note or Context-EN first to quote it.');
         return false;
       }
       const range = selObj.rangeCount === 1 ? selObj.getRangeAt(0) : null;
       if (!range || !isSingleSourceSelection(range)) {
-        setHint('Select text inside one translation or the Note to quote it.');
+        setHint('Select text inside one translation, the Note or Context-EN to quote it.');
         return false;
       }
       const token = `"${text}"`;

@@ -130,6 +130,14 @@ function makeSelection(page, key) {
       case 'note-and-translation': r.setStart(noteBody, 0); toEnd(text(1)); break;
       case 'context-and-translation': r.setStart(ctx, 0); toEnd(text(1)); break;
       case 'context-only': r.selectNodeContents(ctx); break;
+      case 'context-part': {
+        const t = ctx.querySelector('span span').firstChild;
+        r.setStart(t, 0);
+        r.setEnd(t, 16);
+        break;
+      }
+      case 'context-and-note': r.setStart(ctx, 0); toEnd(noteBody); break;
+      case 'context-title-and-text': r.setStart(q('[data-module-name="Context-EN"] .title-text'), 0); toEnd(ctx); break;
       case 'title-and-text': r.setStart(q('[data-module-name="Trans5"] .title-text'), 0); toEnd(text(5)); break;
       case 'select-all': r.selectNodeContents(document.body); break;
       default: throw new Error(`unknown selection ${key}`);

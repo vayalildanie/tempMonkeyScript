@@ -11,7 +11,10 @@ coverage floor and checks of its page-structure assumptions. Its main risk is
 outside the code: NOVA can change its page at any time, and the safeguards for
 that are the page-structure tests and the manual live checklist.
 
-> **Current version: `v1.5.8`, on `main`.** It is covered by an automated
+> **Current version: `v1.6.0`.** It runs on both NOVA addresses,
+> `https://nova-ae.rednote.com` and `https://nova.xiaohongshu.com`. Copies
+> installed before `v1.6.0` must paste the entry file again to work on the new
+> address (see "Install"). It is covered by an automated
 > Playwright suite (`npm test`) but not yet verified on the live NOVA page.
 > Installed Tampermonkey copies fetch from GitHub `main`, so they pick it up
 > the next time Tampermonkey refreshes the `@require`d files. Submit Check
@@ -21,7 +24,7 @@ that are the page-structure tests and the manual live checklist.
 > screenshot and outerHTML dump, see `captures/README.md`.
 
 A Tampermonkey userscript that adds a productivity layer on top of a
-human-in-the-loop translation annotation workbench: annotators are shown a
+human-in-the-loop translation annotation workbench (NOVA): annotators are shown a
 source post and up to 7 machine translations of it ("Trans1"–"Trans7"), and
 score/label each one through a chain of cascading dropdowns.
 
@@ -55,7 +58,8 @@ page:
    to mouse into a dropdown for every one of the ~7 translations on every
    row.
 2. **Remark Composer** — a fast way to build structured, consistent
-   free-text remarks by quoting translation excerpts (select, then `Q`) and
+   free-text remarks by quoting excerpts of a translation, the Note or
+   Context-EN (select, then `Q`) and
    clicking pre-written category chips instead of typing full sentences by
    hand. As of `v1.5.0` every translation has its own Remarks box on the page,
    so the composer writes into whichever translation's box is highlighted, and
@@ -76,6 +80,21 @@ missing a complete label, or has a label that needs a remark (any 2 Points label
    repo's `main` branch automatically — nothing else to paste.
 4. The on-page panel's version badge should match the `@version` in the file
    header.
+
+The script runs on these pages, annotation and QC Compare (`/quality_…`) alike:
+
+- `https://nova-ae.rednote.com/model-studio/workspace/*` (NOVA's new address, since `v1.6.0`)
+- `https://nova.xiaohongshu.com/model-studio/workspace/*`
+
+**Updating from `v1.5.8` or earlier:** repeat steps 2 and 3 on the existing
+script. Tampermonkey refreshes the `src/` files by itself, but the list of
+addresses (`@match`) is in the pasted file, so an old copy never starts on
+`nova-ae.rednote.com`. The version badge comes from the pasted file too, so it
+reads `v1.6.0` once this is done.
+
+Browsers keep saved settings separately for each address. Custom chips, window
+positions and the submit check mode start from their defaults on the new
+address and have to be set once there; the ones on the old address are untouched.
 
 Requires this repo to stay **public** — `@require` fetches over plain HTTPS
 with no authentication, so a private repo would break every installed copy.
@@ -118,7 +137,7 @@ simulator (its file name must start with `quality_` so the module starts).
 The specs are grouped by purpose (`scoring`, `submit-check`,
 `remark-target-selection`, `remark-writes`, `remark-mouse`, `remark-window`, `qc-navigation`,
 `qc-swap`, `qc-combine`, `qc-shortcuts`, `release-smoke`, `shared`, `harness`, `perf`,
-`capture-contract` — 15 files, 306 tests as of `v1.5.8`) and tagged `@logic`
+`capture-contract` — 15 files, 313 tests as of `v1.6.0`) and tagged `@logic`
 (behavior), `@contract` (selector and fixture contracts), `@layout` (viewport
 and legend) or `@perf` (mutation and render counts). `npx playwright test
 --grep @logic` runs just the behavior tests. `PLANNING/reports/v1.5.3/
@@ -147,13 +166,13 @@ Tampermonkey's own schedule rather than instant).
 
 ## Testing guide, key modules and coverage
 
-Snapshot as of `v1.5.8` (306 tests; coverage measured 2026-12-04).
+Snapshot as of `v1.6.0` (313 tests; coverage measured 2026-12-29).
 
 ### Day to day
 
 | Command | What it does |
 |---|---|
-| `npm test` | Runs all 306 tests. All pass, in about 1.2–2 minutes. |
+| `npm test` | Runs all 313 tests. All pass, in about 1.2–2 minutes. |
 | `npm run coverage` | Runs the same tests, then prints the coverage table. It fails if line coverage drops more than 0.5 points below the 98.1% baseline. |
 
 ### Running part of the suite
@@ -167,7 +186,7 @@ Snapshot as of `v1.5.8` (306 tests; coverage measured 2026-12-04).
 | `npx playwright test --ui` | Opens Playwright's interactive runner: you pick tests, re-run them and step through each one. |
 
 **What the tests can't check:** the real NOVA page. Before a release, walk
-through `PLANNING/reports/v1.5.8/live-checklist.md` by hand on the live site.
+through `PLANNING/reports/v1.6.0/live-checklist.md` by hand on the live site.
 When NOVA changes its page, paste a fresh capture and run `npm run capture` to
 see which page-structure assumptions broke.
 
@@ -187,10 +206,10 @@ annotation-scoring-shortcuts.user.js   (entry: sets TL.SCRIPT_VERSION, starts ev
 
 | Module | Size | What it does | Most important pieces |
 |---|---|---|---|
-| `Utils` | 623 lines | Shared toolbox used by everything | `pickCascaderItem` picks a label from NOVA's menus on both pages. `needsRemark` is the one rule for when a label needs a remark. `runSubmitGate` decides whether Enter may submit. Also `setNativeValue`, `observeSettled`, `rowSig`, `makeDraggable`, `showToast` |
+| `Utils` | 626 lines | Shared toolbox used by everything | `pickCascaderItem` picks a label from NOVA's menus on both pages. `needsRemark` is the one rule for when a label needs a remark. `runSubmitGate` decides whether Enter may submit. Also `setNativeValue`, `observeSettled`, `rowSig`, `makeDraggable`, `showToast` |
 | `TransCursor` | 126 lines | Moves between translations by number (Trans1–7). Steps up and down, switches columns, remembers your place in each column, skips the empty Trans3 | `set`, `step`, `toggleColumn`, `nextIn` |
 | `ScoringShortcuts` | 900 lines | Annotation page keys: 3, 2 or C then a digit, X, Esc, P | Runs score writes one at a time through a queue (`enqueueScore`, `pump`, `applyOne`). Label picking goes through `pickLabelByNumber` and `commitLabelAndAdvance`. Shares only `checkCompleteness()` with other modules |
-| `RemarkComposer` | 1,201 lines | The Remark Options window: target box, chips, Q quoting, Settings. Also owns Label Check and Submit Check | Choosing the target: `initialTarget` (first flagged blank remark, `v1.5.8`), `moveTarget`. Quoting: `tryQuoteSelection`, `isSingleSourceSelection`. Checks: `submitBlocker`, `performCheck`, `cycleCheckMode` |
+| `RemarkComposer` | 1,204 lines | The Remark Options window: target box, chips, Q quoting, Settings. Also owns Label Check and Submit Check | Choosing the target: `initialTarget` (first flagged blank remark, `v1.5.8`), `moveTarget`. Quoting: `tryQuoteSelection`, `isSingleSourceSelection`. Checks: `submitBlocker`, `performCheck`, `cycleCheckMode` |
 | `QCCompare` | 1,123 lines | Reads both annotators' tabs and shows how they differ. Z swaps, V combines, both reversible | `scrapeBoth` reads both tabs. `pairs` keeps both annotators' original score and remark so nothing is lost. `flip` and `flipTarget` do the Z swap, `combineRemarks` does V, `renderBadges` draws the differences |
 
 ### Coverage report
@@ -202,15 +221,15 @@ annotation-scoring-shortcuts.user.js   (entry: sets TL.SCRIPT_VERSION, starts ev
 | `scoring-shortcuts.js` | 95.2% | 92.4% |
 | `trans-cursor.js` | 100% | 100% |
 | `utils.js` | 100% | 93.2% |
-| **Total** | **98.1% (2,213 / 2,256)** | **93.5%** |
+| **Total** | **98.1% (2,215 / 2,258)** | **93.5%** |
 
 How the tests are spread:
 
 | Area | Tests |
 |---|---|
-| Annotation page | 190 |
+| Annotation page | 192 |
 | QC Compare | 87 |
-| Shared checks (version, layout, speed, page-structure assumptions) | 29 |
+| Shared checks (version, supported addresses, layout, speed, page-structure assumptions) | 34 |
 
 What isn't covered (the 43 uncovered lines):
 
@@ -223,7 +242,7 @@ What isn't covered (the 43 uncovered lines):
    (`failNextLeaf`), so some of them would be cheap to add if that decision
    changes.
 2. **Settings editor clicks:** add group, change colour, add or delete a chip
-   (`remark-composer.js` 678–757). Low risk.
+   (`remark-composer.js` 682–760). Low risk.
 3. **The P key** that hides the scoring panel, and restoring the panel's saved
    position (`scoring-shortcuts.js` 620–625 and 818–822).
 
@@ -237,8 +256,9 @@ the full list of test files and groups.
 per item, with no other models' phrasing to compare against. The plan is a
 strictly read-only lookup panel — never touching scoring, labels, or the
 submit button — driven by an offline-built `ref.json` file. Not started;
-there's no code for it anywhere in this repo yet. Deferred to `v1.6`; it was
-moved out of `v1.5` so that release could be the annotation-UI adaptation.
+there's no code for it anywhere in this repo yet. Deferred to a later
+release; it was moved out of `v1.5` for the annotation-UI adaptation, and
+`v1.6.0` went to NOVA's change of address.
 
 ## Shortcuts (current)
 
@@ -279,7 +299,7 @@ since the submit check is a page-level guard, not a composer-UI feature)
 | `↑` / `↓` / `←` / `→` (or `W` / `S` / `A` / `D`) | While the window is open **and focus is outside any text box**: choose which translation's Remarks box is written to. `↑`/`↓` step, `←`/`→` swap columns (Trans1–3 / Trans4–7). The first `↑` jumps to Trans1 unless an arrow, Remarks click, or direct Remarks edit has already consumed that shortcut |
 | `Z` | Cycle the submit check: Label Check → Submit Check → Check Off |
 | `Enter` | Run the check now, safely — blocks on an incomplete label, or on a fully labelled translation that needs a remark (any 2 Points label, or `Confusing / Other / open feedback`; 3 Points and the other Confusing sub-labels do not) whose own Remarks box is empty or only whitespace, per the current check mode (Label Check and Submit Check; Check Off never blocks). The blocked toast names each translation and whether its label or its remark is missing. In Submit Check mode, a clean pass also submits (synthesizes Space) |
-| `Q` | Quote the current selection into the highlighted Remarks box as `"…"` (no `Trans N` or `Note` prefix). Quotable sources are a translation's text and the left-hand Note field; the whole selection must lie inside one of them, so select-all, a selection across two translations, Note plus a translation, Context-EN, or a title plus its text is refused and writes nothing. If the window is closed, it opens first at the initial target above. With nothing selected it opens if needed and puts the cursor in the composer's edit box |
+| `Q` | Quote the current selection into the highlighted Remarks box as `"…"` (no `Trans N`, `Note` or `Context-EN` prefix). Quotable sources are a translation's text and, in the left column, the Note (heading and body) and Context-EN (`v1.6.0`); the whole selection must lie inside one of them, so select-all, a selection across two translations, Note plus Context-EN, either plus a translation, or a title plus its text is refused and writes nothing. If the window is closed, it opens first at the initial target above. With nothing selected it opens if needed and puts the cursor in the composer's edit box |
 | `Esc` | While a Remarks box (the popover's edit box or a translation's own) has focus: take focus off it, leaving its text, the target, and the window as they are. Otherwise close the window, or close its Settings panel if that's open |
 
 Practical consequence of the focus rule: clicking a chip or pressing `Q`
@@ -303,7 +323,8 @@ Under the edit box a "Likely need remarks" line lists translations scored
 `2 Points` (bare or fully labelled) or Confusing's `Other / open feedback` leaf
 specifically; every other Confusing sub-label is self-explanatory and is left
 out, as are `3 Points` and unscored ones. Submit Check's remark gate uses the
-same rule (`Utils.needsRemark`). The line is informational only — it never changes the target or
+same rule (`Utils.needsRemark`), which reads a score the same whether the page
+shows its levels as `Confusing / …`, `Confusing/…` or `Confusing>>…`. The line is informational only — it never changes the target or
 blocks a write. While the window is open, Scoring Shortcuts' own active-score
 highlight is hidden so only the Remarks target is outlined. These keys are
 listed in the Scoring Shortcuts legend (`Q`, `O`, `Z`, `Enter`, `Esc`).
@@ -336,6 +357,9 @@ row — Annotator 1 → "1", Annotator 2 → "3" — via `ensureVerdict()`; this
 pre-existing behavior, unchanged by the `v1.4.0` split.
 
 ## Storage keys
+
+All of these live in the browser's `localStorage`, which is separate for each
+address: `nova-ae.rednote.com` and `nova.xiaohongshu.com` do not share them.
 
 Each module persists its own state under a `trans-tool:` prefix — nothing is
 shared across modules, matching the "modules stay behaviorally isolated"
@@ -490,15 +514,24 @@ around it:
   original; the header comment was simply stale. (Module 3 only gained real
   arrow-key navigation later, in `v1.3.2`.)
 
-## Known unverified (as of `v1.5.8`)
+## Known unverified (as of `v1.6.0`)
 
 Things the automated suite cannot prove, because the fixture is a *model* of
 the page and the captured HTML contains no event listeners. Check these on a
-real annotation row (`PLANNING/reports/v1.5.8/live-checklist.md` has the
-step-by-step for this release, `PLANNING/reports/v1.5.7/live-checklist.md` for
-the last). Items marked `v1.5.8` are new in this release; the rest were
+real annotation row (`PLANNING/reports/v1.6.0/live-checklist.md` has the
+step-by-step for this release, `PLANNING/reports/v1.5.8/live-checklist.md` for
+the last). Items marked `v1.6.0` are new in this release; the rest were
 listed under earlier versions and are still unchecked on live NOVA:
 
+- **`v1.6.0` new address.** Both page types start on both addresses in the
+  tests, but against the reduced pages. The new address has only been seen in a
+  screenshot of an annotation row: its layout and module titles match, its
+  markup was not available, and its QC page has not been seen at all.
+- **`v1.6.0` quoting on the new address.** Note and Context-EN quote correctly
+  on the three full pages captured from the old address in October 2026.
+- **`v1.6.0` `>>` scores.** The screenshot shows `2 Points>>Authenticity`.
+  That Confusing labels read the same way (`Confusing>>Task input issue`) is
+  inferred from it.
 - **`v1.5.8` opening target.** That `O` lands on the next flagged translation with a blank remark, and shows the Trans1 fallback hint, has only been checked on the fixture (`PLANNING/reports/v1.5.8/live-checklist.md`).
 - **`v1.5.7` Confusing remark gate and `V`.** That every Confusing sub-label
   except `Other / open feedback` really needs no remark on the platform, and
@@ -562,6 +595,23 @@ listed under earlier versions and are still unchecked on live NOVA:
   outline looks against the live layout.
 
 ## Version history
+
+### `v1.6.0` — NOVA's new address, quoting from Context-EN
+
+- **Runs on `nova-ae.rednote.com` as well as `nova.xiaohongshu.com`**, on the
+  annotation and QC Compare pages. Only the entry file's `@match` list named an
+  address, so installed copies need that file pasted again once (see
+  "Install"). Saved settings do not carry over between addresses.
+- **`Q` quotes from Context-EN.** It is a source of its own, like a translation
+  or the Note, which has been quotable since `v1.5.3`. A selection across Note
+  and Context-EN is refused, and the quote still names no source.
+- **Scores shown with `>>` follow the same remark rule.** The new address shows
+  `2 Points>>Authenticity`. `Utils.needsRemark` only knew `Confusing / …`, so a
+  self-explanatory label such as `Confusing>>Task input issue` would have been
+  flagged and blocked by Submit Check. It now accepts ` / `, `/` and `>>`.
+- 7 new tests: the address list, both page types on both addresses, and two
+  Context-EN quotes. "Context-EN only" moved from the refused list to the
+  accepted one.
 
 ### `v1.5.8` — O opens on the next flagged translation with a blank remark
 
