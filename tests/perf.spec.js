@@ -31,17 +31,22 @@ test('typing in the composer schedules no settle outside our own UI', { tag: '@p
 test('a mutation while QC is scraping does not schedule a new settle timer', { tag: '@perf' }, async ({ page }) => {
   await bootQC(page, COMPARE_DATA);
   await page.waitForFunction(() => !window.__tlQcVerifyPending);
-  // Change the row heading so onMutate's settle fires, sees a new row, and calls scrapeBoth() (scraping = true).
-  await page.evaluate(() => {
+  // Reset, mutate and read all happen inside one click on Annotator 2's tab, which the scrape itself makes, so the
+  // scrape cannot finish in between. (As separate page.evaluate calls it sometimes did, and the test failed.)
+  const probe = await page.evaluate(() => new Promise((resolve) => {
+    document.querySelectorAll('.tabs-group .tab')[1].addEventListener('click', () => {
+      window.__tlSettleScheduled = { remark: 0, score: 0, qc: 0 };
+      // An unrelated, non-own-UI mutation fired while QC is mid-scrape must not touch the settle timer at all.
+      document.body.appendChild(document.createElement('div'));
+      const tabLog = window.__fixture.tabLog.slice();
+      // MutationObserver callbacks are already queued as a microtask, so this one runs right after them.
+      queueMicrotask(() => resolve({ tabLog, scheduled: window.__tlSettleScheduled.qc }));
+    }, { once: true });
+    // Change the row heading so onMutate's settle fires, sees a new row, and calls scrapeBoth() (scraping = true).
     document.querySelector('[data-module-key="NoteTrans"] h1').textContent = 'Row two heading';
-  });
-  // Mid-read, on Annotator 2's tab — scraping is still true here (same checkpoint qc-swap.spec.js uses).
-  await page.waitForFunction(() => window.__fixture.tabLog.length >= 3);
-  await page.evaluate(() => { window.__tlSettleScheduled = { remark: 0, score: 0, qc: 0 }; });
-  // An unrelated, non-own-UI mutation fired while QC is mid-scrape must not touch the settle timer at all.
-  await page.evaluate(() => { document.body.appendChild(document.createElement('div')); });
-  const scheduled = await page.evaluate(() => window.__tlSettleScheduled.qc);
-  expect(scheduled).toBe(0); // shouldSkip() bailed before scheduling, same as the old raw-callback guard
+  }));
+  expect(probe.tabLog).toEqual([1, 0, 1]); // mid-read, on Annotator 2's tab
+  expect(probe.scheduled).toBe(0); // shouldSkip() bailed before scheduling, same as the old raw-callback guard
   // The scrape itself still completes normally once it's done.
   await expect.poll(() => page.evaluate(() => window.__fixture.tabLog)).toEqual([1, 0, 1, 0]);
 });
