@@ -330,6 +330,11 @@ test.describe('one remark rule for the gate and Likely need remarks', { tag: '@l
       ['Confusing / Necessary context missing / Essential linked context missing', false],
       ['Confusing / Task input issue', false],
       ['Confusing / Other / open feedback', true],
+      // The page has shown three level separators: " / ", a bare "/" and ">>" (nova-ae.rednote.com).
+      ['2 Points>>Authenticity', true], ['2 Points/Authenticity/Unauthentic Sentence Structure', true],
+      ['Confusing>>Task input issue', false], ['Confusing/Task input issue', false],
+      ['Confusing>>English meaning unclear>>Meme or cultural reference unclear', false],
+      ['Confusing>>Other / open feedback', true], ['Confusing/Other / open feedback', true],
     ];
     const got = await page.evaluate((rows) => Object.fromEntries(rows.map(([s]) => [s, window.TL.Utils.needsRemark(s)])), table);
     expect(got).toEqual(Object.fromEntries(table));

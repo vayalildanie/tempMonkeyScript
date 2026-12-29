@@ -1,9 +1,10 @@
 // ==UserScript==
 // @name         Annotation Scoring Shortcuts
 // @namespace    translation-tool-injection
-// @version      1.5.8
+// @version      1.6.0
 // @description  Keyboard shortcuts to score and label the 7 translations on the annotation workbench
 // @match        https://nova.xiaohongshu.com/model-studio/workspace/*
+// @match        https://nova-ae.rednote.com/model-studio/workspace/*
 // @run-at       document-idle
 // @grant        none
 // @require      https://raw.githubusercontent.com/vayalildanie/tempMonkeyScript/main/src/utils.js
@@ -14,6 +15,13 @@
 // ==/UserScript==
 
 /*
+ * v1.6.0: Runs on NOVA's new address, nova-ae.rednote.com, as well as
+ * nova.xiaohongshu.com, on both the annotation and QC Compare pages. Q can
+ * also quote from Context-EN (Note already worked). Scores shown with ">>"
+ * between levels, as on the new address, follow the same remark rule, so
+ * self-explanatory Confusing labels still pass Submit Check there. The address
+ * list is in this file, so installed copies need it pasted again once.
+ *
  * v1.5.8: Opening Remark Options (O, or Q while it is closed) lands on the
  * first translation "Likely need remarks" flags whose remark is still blank,
  * so several flagged translations are worked through in order. When every
@@ -59,7 +67,7 @@
   // any module is instantiated, since each module now reads TL.SCRIPT_VERSION
   // from a separate file instead of a shared closure variable.
   window.TL = window.TL || {};
-  TL.SCRIPT_VERSION = 'v1.5.8';
+  TL.SCRIPT_VERSION = 'v1.6.0';
 
   const scoringShortcuts = TL.ScoringShortcuts(TL.Utils);
   const remarkComposer = TL.RemarkComposer(TL.Utils, scoringShortcuts);

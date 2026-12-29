@@ -4,10 +4,11 @@
 const { test, expect } = require('./helpers/test');
 const fs = require('fs');
 const path = require('path');
-const { boot: bootFixture } = require('./helpers/fixture');
+const { boot: bootFixture, ANNOTATION, QUALITY } = require('./helpers/fixture');
+const { bootModules } = require('./helpers/boot');
 
 const root = path.resolve(__dirname, '..');
-const VERSION = '1.5.8';
+const VERSION = '1.6.0';
 const shot = (name) => path.join(root, 'test-results', `${name}-v${VERSION}.png`);
 
 async function boot(page) {
@@ -24,6 +25,36 @@ test.describe('release markers', { tag: '@contract' }, () => {
     await boot(page);
     await expect(page.locator('#tl-score-head')).toContainText(`v${VERSION}`);
   });
+});
+
+// NOVA is served from two domains. The @match header decides whether Tampermonkey injects the script at all; after
+// that each module reads the page type from the path, so both page types are booted on both domains.
+test.describe('supported domains', { tag: '@contract' }, () => {
+  const HOSTS = ['nova.xiaohongshu.com', 'nova-ae.rednote.com'];
+
+  test('@match lists exactly the workspace pages of both NOVA domains', () => {
+    const entry = fs.readFileSync(path.join(root, 'annotation-scoring-shortcuts.user.js'), 'utf8');
+    const matches = [...entry.matchAll(/^\/\/ @match\s+(\S+)/gm)].map((m) => m[1]);
+    expect(matches).toEqual(HOSTS.map((h) => `https://${h}/model-studio/workspace/*`));
+  });
+
+  for (const host of HOSTS) {
+    for (const [kind, pageId, file] of [['annotation', 'mark_FOjYOsYCjq', ANNOTATION], ['QC', 'quality_CBdHAlIkLb', QUALITY]]) {
+      test(`only the ${kind} modules start on ${host}'s ${kind} page`, async ({ page }) => {
+        const base = `https://${host}/model-studio/workspace/4755/COMMON_MARK/`;
+        // Served from tests/fixtures; nothing reaches the network.
+        await page.route('**/*', (route) => {
+          const name = new URL(route.request().url()).pathname.split('/').pop();
+          const local = path.join(__dirname, 'fixtures', name === pageId ? file : name);
+          return fs.existsSync(local) ? route.fulfill({ path: local }) : route.fulfill({ status: 404, body: '' });
+        });
+        await page.goto(`${base}${pageId}?batchId=88932&showSwitch=1`);
+        await bootModules(page);
+        await expect(page.locator(kind === 'QC' ? '#qc-panel' : '#tl-score-panel')).toBeVisible();
+        await expect(page.locator(kind === 'QC' ? '#tl-score-panel' : '#qc-panel')).toHaveCount(0);
+      });
+    }
+  }
 });
 
 test.describe('legend content', { tag: '@layout' }, () => {

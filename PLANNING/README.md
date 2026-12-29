@@ -3,6 +3,13 @@
 Design specs, implementation plans, and execution reports for tempMonkeyScript.
 Nothing here is loaded by the userscript.
 
+## v1.6.0 — new NOVA address, Context-EN quoting
+
+| Document | What it is |
+|---|---|
+| `../docs/superpowers/specs/2026-12-29-v1.6.0-rednote-domain-and-context-quoting-design.md` | The design: both addresses, Context-EN as a quotable source, and the `>>` score separator |
+| `reports/v1.6.0/live-checklist.md` | What to check by hand on the live site |
+
 ## Proposed — Submit Check remark gate
 
 | Document | What it is |
@@ -34,4 +41,4 @@ Nothing here is loaded by the userscript.
 |---|---|
 | `specs/2026-08-27-v1.4.1-closed-state-pills-design.md` | v1.4.1 design |
 | `plans/2026-08-27-v1.4.1-closed-state-pills.md` | v1.4.1 plan |
-| `plans/2026-09-10-v1.5-testing-and-histo-db-roadmap.md` | Older scoping roadmap. The test-infrastructure half is superseded by the v1.5.0 plan; Module 4 (Histo_DB) is planned for **v1.6** |
+| `plans/2026-09-10-v1.5-testing-and-histo-db-roadmap.md` | Older scoping roadmap. The test-infrastructure half is superseded by the v1.5.0 plan; Module 4 (Histo_DB) was planned for v1.6 and is now deferred to a later release |

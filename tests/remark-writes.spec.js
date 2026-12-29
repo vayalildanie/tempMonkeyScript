@@ -144,6 +144,8 @@ test.describe('quoting', { tag: '@logic' }, () => {
     ['a whole translation ending on the parent of .preview-content', 'parent-boundary', true],
     ['the Note body text', 'note-body', true, 'Note body sed ut perspiciatis unde omnis iste natus error.'],
     ['the Note heading and body together', 'note-heading-and-body', true, 'Note heading lorem titleNote body sed ut perspiciatis unde omnis iste natus error.'],
+    ['the whole of Context-EN', 'context-only', true, 'Context sentence one, provided for reference in English.'],
+    ['part of Context-EN', 'context-part', true, 'Context sentence'],
     ['text wrapped in an annotation tag', 'tagged', true],
     ['from Trans4 into Trans5', 'two-translations', false],
     ['the Note body running into the Collapse control', 'note-into-collapse', false],
@@ -151,7 +153,8 @@ test.describe('quoting', { tag: '@logic' }, () => {
     ['the Collapse control alone', 'collapse-only', false],
     ['the Note plus Trans1', 'note-and-translation', false],
     ['Context-EN plus Trans1', 'context-and-translation', false],
-    ['Context-EN only', 'context-only', false],
+    ['Context-EN plus the Note', 'context-and-note', false],
+    ['the Context-EN title plus its text', 'context-title-and-text', false],
     ['a title plus its translation text', 'title-and-text', false],
     ['the whole page (select all)', 'select-all', false],
   ];
@@ -176,7 +179,7 @@ test.describe('quoting', { tag: '@logic' }, () => {
   // A refusal writes nothing, so every refused selection can run on one page, one step each. The hint is cleared
   // before each step so a stale one from the previous row cannot satisfy the assertion; expect.soft reports every
   // failing row, not just the first.
-  test('Q refuses and writes nothing for every selection that is not inside one translation or the Note', async ({ page }) => {
+  test('Q refuses and writes nothing for every selection that is not inside one translation, the Note or Context-EN', async ({ page }) => {
     await setScores(page, ALL_EMPTY);
     await openComposer(page);
     await expectTarget(page, 1);
@@ -185,7 +188,7 @@ test.describe('quoting', { tag: '@logic' }, () => {
         await page.evaluate(() => { document.querySelector('#rmd-hint').textContent = ''; });
         await makeSelection(page, key);
         await page.keyboard.press('q');
-        await expect.soft(page.locator('#rmd-hint')).toContainText('one translation or the Note');
+        await expect.soft(page.locator('#rmd-hint')).toContainText('one translation, the Note or Context-EN');
         await expectRemarks(page, { 1: '', 2: '', 3: '', 4: '', 5: '', 6: '', 7: '' });
         await expect.soft(edit(page)).toHaveValue('');
         // A refusal leaves the selection in place so it can be adjusted.

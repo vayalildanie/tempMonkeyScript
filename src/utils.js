@@ -477,12 +477,15 @@
     // open-feedback one (the others describe the problem on their own).
     // Everything else — all 2 Points, and any label NOVA adds later — needs
     // one, so an unknown label blocks rather than slipping through.
+    // The page has joined levels with " / ", a bare "/" and (on
+    // nova-ae.rednote.com) ">>", so all three are read as the same separator.
     // The exception is matched as a whole string: the label contains a "/"
     // itself, so splitting the path on "/" would misread it.
     needsRemark(text) {
       const t = String(text == null ? '' : text).trim();
       if (t === '' || t === 'Confusing' || /^3 Points/.test(t)) return false; // a bare Confusing is still being picked
-      if (/^Confusing \/ /.test(t)) return t === 'Confusing / Other / open feedback';
+      const path = t.replace(/\s*(?:>>|\/)\s*/g, '/');
+      if (path.startsWith('Confusing/')) return path === 'Confusing/Other/open feedback';
       return true;
     },
 
